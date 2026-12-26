@@ -47,6 +47,7 @@ pub async fn main() -> color_eyre::Result<(), Box<dyn Error>> {
     let lat = current_parameter.latitude.as_str();
     let lon = current_parameter.longitude.as_str();
     let tz = current_parameter.timezone.as_str();
+    let local = current_parameter.location.as_str();
 
     let url = "https://api.open-meteo.com/v1/forecast";
     let parameters = [
@@ -74,7 +75,7 @@ pub async fn main() -> color_eyre::Result<(), Box<dyn Error>> {
 
     ratatui::run(|terminal| {
         loop {
-            terminal.draw(|frame| render(frame, &response))?;
+            terminal.draw(|frame| render(frame, &response, local))?;
             if event::poll(Duration::from_millis(250))? {
                 if let Event::Key(key) = event::read()? {
                     if key.code == KeyCode::Esc {
@@ -86,7 +87,7 @@ pub async fn main() -> color_eyre::Result<(), Box<dyn Error>> {
     })
 }
 
-fn render(frame: &mut Frame, response: &Response) {
+fn render(frame: &mut Frame, response: &Response, local: &str) {
     let area = frame.area();
     let today_border = Block::default()
         .title("Today")
@@ -114,7 +115,7 @@ fn render(frame: &mut Frame, response: &Response) {
     ]);
     let [city, time, date] = forth_split.areas(inner_location);
 
-    let city_text = Paragraph::new("Durban");
+    let city_text = Paragraph::new(local);
     let current_time = Local::now().format("%H:%M").to_string();
     let time_text = BigText::builder()
         .centered()
@@ -168,6 +169,7 @@ fn render(frame: &mut Frame, response: &Response) {
     let sixth_split = Layout::default()
         .direction(ratatui::layout::Direction::Vertical)
         .constraints([
+            Constraint::Length(1),
             Constraint::Ratio(1, 7),
             Constraint::Ratio(1, 7),
             Constraint::Ratio(1, 7),
@@ -184,12 +186,11 @@ fn render(frame: &mut Frame, response: &Response) {
         let day_temp = format!("{:.1}°C", response.daily.temperature_2m_max[i]);
         frame.render_widget(
             Paragraph::new(format!("{} {}", days[i], day_temp)).centered(),
-            sixth_split[i],
+            sixth_split[i + 1],
         );
     }
 
     let sign_border = Block::default()
-        .title("Current Forcast")
         .title_alignment(Alignment::Center)
         .borders(Borders::all())
         .style(Style::default().fg(Color::Reset));
@@ -310,7 +311,7 @@ fn times(response: &Response) -> Vec<String> {
     let mut strings: Vec<String> = vec![];
     for i in 0..response.hourly.time.len() {
         if formatted == response.hourly.time[i] {
-            for j in 0..4 {
+            for j in 1..5 {
                 strings.push(time_seperator(response.hourly.time[i + j].clone()));
             }
             break;
